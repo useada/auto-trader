@@ -98,7 +98,7 @@ class Context:
 
             stock_code = item.get("证券代码")
             quote: Optional[QuoteOnline] = self.quotes_onine.get(stock_code, None)
-            if quote != None:
+            if quote is not None:
                 rise = (quote.price - quote.last_close) * 100 / quote.last_close
                 rise_text = f"{round(rise, 2)}%"
                 values.append(

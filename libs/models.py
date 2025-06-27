@@ -53,9 +53,21 @@ class QuoteOnline:
         """
         总成交额
         """
+        self.last_amount = 0
+        """
+        当次成交额
+        """
+        self.last_volume = 0
+        """
+        当次成交量（股）
+        """
         self.volume = 0
         """
         总成交量（股）
+        """
+        self.pvolume = 0
+        """
+        原始成交总量（股）
         """
         self.ask1 = 0
         """
@@ -181,7 +193,9 @@ class QuoteOnline:
             o.low = data.get("low")
             o.last_close = data.get("lastClose")
             o.amount = data.get("amount")
-            o.volume = data.get("volume") * 100  # type: ignore
+
+            o.volume = data.get("volume")  # type: ignore
+            o.pvolume = data.get("pvolume")  # type: ignore
 
             [ask1, ask2, ask3, ask4, ask5] = list(data.get("askPrice"))  # type: ignore
             o.ask1 = ask1
