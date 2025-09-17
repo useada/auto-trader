@@ -245,28 +245,24 @@ class Trader:
             orders = shared.xtlist_to_list(orders)
             return [shared.patch_xtorder(order) for order in orders]
 
-    def buy(
+    def place_order(
         self,
         stock_code: str,
-        stock_volume,
-        price,
-        price_type: int = xtconstant.FIX_PRICE,
+        order_type: int,
+        order_volume: int,
+        price_type: int,
+        price: float,
         strategy_name: str = "",
         order_remark: str = "",
     ):
         """
         `买入`: 系统生成的订单编号，成功委托后的订单编号为大于0的正整数，如果为-1表示委托失败
-
         `stock_code`: 股票代码
-
-        `stock_volume`: 买入股数 - 注意: 不是手数
-
-        `price`: 买入价格
-
+        `order_type`: 订单类型
+        `order_volume`: 买入股数 - 注意: 不是手数
         `price_type`: 价格类型， 5: 现价, 11: 限价
-
+        `price`: 买入价格
         `strategy_name`: 策略名称
-
         `order_remark`: 委托单备注
         """
         self._check_status()
@@ -275,13 +271,13 @@ class Trader:
             account: StockAccount = self.account  # type: ignore
 
             app_logger.info(f"trader::buy: account={account.account_id, account.account_type}, stock_code={stock_code},"
-                            f" stock_volume={stock_volume}, price={price}, price_type={price_type}, strategy_name={strategy_name}")
+                            f"order_type={order_type}, order_volume={order_volume}, price_type={price_type}, price={price}, strategy_name={strategy_name}")
 
             order_id = self.xt_trader.order_stock(
                 account,
                 stock_code,
-                xtconstant.STOCK_BUY,
-                stock_volume,
+                order_type,
+                order_volume,
                 price_type,
                 price,
                 strategy_name,
@@ -293,15 +289,14 @@ class Trader:
                 "account_id": account.account_id,
                 "account_type": account.account_type,
                 "stock_code": stock_code,
-                "order_type": xtconstant.STOCK_BUY,
-                "stock_volume": stock_volume,
+                "order_type": order_type,
+                "order_volume": order_volume,
                 "price_type": price_type,
                 "price": price,
                 "strategy_name": strategy_name,
             }
             app_logger.info(f"trader::buy: order={order}")
-
-            order = shared.patch_xtorder(order)
+            # order = shared.patch_xtorder(order)
             return order
 
     @classmethod

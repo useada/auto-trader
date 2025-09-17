@@ -11,11 +11,15 @@ from dataclasses import dataclass, asdict
 from enum import Enum
 
 
-class OrderType(Enum):
+class Direction(Enum):
     """订单类型枚举"""
     BUY = "buy"
     SELL = "sell"
 
+class PriceType(Enum):
+    """价格类型枚举"""
+    Market = "market"
+    Limit = "limit"
 
 class AutoTraderError(Exception):
     """Auto Trader基础异常类"""
@@ -62,17 +66,18 @@ class AccountInfo:
 @dataclass
 class OrderRequest:
     """下单请求"""
-    stock_code: str
+    instrument_id: str
     volume: int
     price: float
-    order_type: OrderType
-    price_type: int = None
+    direction: Direction
+    price_type: PriceType
     strategy_name: str = ""
     order_remark: str = ""
 
     def to_dict(self) -> Dict:
         data = asdict(self)
-        data['order_type'] = self.order_type.value
+        data['direction'] = self.direction.value
+        data['price_type'] = self.price_type.value
         return data
 
 

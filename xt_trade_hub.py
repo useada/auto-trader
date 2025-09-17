@@ -11,6 +11,8 @@ from functools import wraps
 from flask import Flask, request, jsonify, g
 from typing import Dict, Optional, Any
 
+import libs.xt_adapter
+from libs import utils
 from libs.trader import Trader
 from libs.models import AccountAsset, Order, Trade
 from libs.errors import NotConnectError
@@ -204,51 +206,57 @@ def place_order():
     data = request.get_json()
 
     # Validate required fields
-    required_fields = ['stock_code', 'volume', 'price', 'order_type']
+    required_fields = ['instrument_id', 'volume', 'price', 'direction', 'price_type']
     for field in required_fields:
         if field not in data:
             return jsonify({'error': f'{field} is required'}), 400
 
-    stock_code = data['stock_code']
+    instrument_id = data['instrument_id']
+    direction = data['direction']  # 'buy' or 'sell'
     volume = int(data['volume'])
+    price_type = data['price_type']
     price = float(data['price'])
-    order_type = data['order_type']  # 'buy' or 'sell'
-    # price_type = data.get('price_type', xtconstant.FIX_PRICE)
-    price_type = xtconstant.FIX_PRICE
+
+    if direction != 'buy' and direction != 'sell':
+        app_logger.error(f"unsupported direction: {direction}")
+        return jsonify({'error': 'unsupported direction'}), 500
+
+    if price_type != 'market' and price_type != 'limit':
+        app_logger.error(f"unsupported price_type: {direction}")
+        return jsonify({'error': 'unsupported price_type'}), 500
+
+    xt_stock_code = libs.xt_adapter.to_xt_instrument_id(instrument_id)
+    xt_order_type = xtconstant.STOCK_BUY if direction == 'buy' else xtconstant.STOCK_SELL
+    xt_price_type = xtconstant.FIX_PRICE if price_type == 'limit' else xtconstant.LATEST_PRICE
+
     strategy_name = data.get('strategy_name', '')
     order_remark = data.get('order_remark', '')
 
-    app_logger.info(f"place_order: stock_code={stock_code}, volume={volume}, price={price}, order_type={order_type}, price_type={price_type}, strategy_name={strategy_name}")
+    app_logger.info(f"place_order: instrument_id={instrument_id}, volume={volume}, price={price}, direction={direction}, price_type={price_type}, strategy_name={strategy_name}")
+    app_logger.info(f"place_order: xt adapter xt_stock_code={xt_stock_code}, volume={volume}, price={price}, xt_order_type={xt_order_type}, xt_price_type={xt_price_type}, strategy_name={strategy_name}")
+    # return jsonify({'error': 'order_type must be "buy" or "sell"'}), 400
 
-    # Convert order type to xtconstant
-    if order_type.lower() == 'buy':
-        direction = xtconstant.STOCK_BUY
-    elif order_type.lower() == 'sell':
-        direction = xtconstant.STOCK_SELL
-    else:
-        return jsonify({'error': 'order_type must be "buy" or "sell"'}), 400
-
-    def buy_operation():
+    def place_order_operation():
         trader = Trader.get_instance()
-        return trader.buy(
-            stock_code=stock_code,
-            stock_volume=volume,
+        return trader.place_order(
+            stock_code=xt_stock_code,
+            order_type=xt_order_type,
+            order_volume=volume,
+            price_type=xt_price_type,
             price=price,
-            price_type=price_type,
             strategy_name=strategy_name,
             order_remark=order_remark
         )
 
     try:
-        if direction == xtconstant.STOCK_BUY:
-            return handle_trader_operation('place_buy_order', buy_operation)
+        return handle_trader_operation('place_order_operation', place_order_operation)
     except Exception as e:
         import traceback
         app_logger.error(f"place_order: {e}")
         app_logger.error("调用栈追踪:\n" + "\n".join(traceback.format_exc().splitlines()))
 
-    app_logger.error(f"unsupported direction: {direction}")
-    return jsonify({'error': 'unsupported direction'}), 500
+    app_logger.error(f"unknow error")
+    return jsonify({'error': 'unknow error'}), 500
 
 @app.route('/api/trade/cancel_order', methods=['POST'])
 @auth_required

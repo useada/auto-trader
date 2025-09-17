@@ -4,3 +4,5 @@ terminaltables3
 python-dotenv
 requests
 simple-chalk
+apscheduler
+
