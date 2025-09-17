@@ -12,3 +12,8 @@ Z基金数据
 package-lock.json
 ml/data
 recover
+xtquant
+.venv
+
+.claude/
+.idea/

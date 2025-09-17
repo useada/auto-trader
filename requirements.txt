@@ -1,0 +1,6 @@
+Flask
+xtquant
+terminaltables3
+python-dotenv
+requests
+simple-chalk

@@ -184,8 +184,8 @@ class Trader:
                     for trade in trades:
                         context.trades.append(Trade.load_from_dict(trade))  # type: ignore
 
-                    context.print_orders()
-                    context.print_trades()
+                    # context.print_orders()
+                    # context.print_trades()
 
                     self.registed = True
 
@@ -201,7 +201,7 @@ class Trader:
         self.event_set.set()
 
     def is_ready(self):
-        return self.connected and self.account != None
+        return self.connected and self.account is not None
 
     def _check_status(self):
         if not self.connected or not self.account:
@@ -274,7 +274,10 @@ class Trader:
         with self.locker:
             account: StockAccount = self.account  # type: ignore
 
-            r = self.xt_trader.order_stock(
+            app_logger.info(f"trader::buy: account={account.account_id, account.account_type}, stock_code={stock_code},"
+                            f" stock_volume={stock_volume}, price={price}, price_type={price_type}, strategy_name={strategy_name}")
+
+            order_id = self.xt_trader.order_stock(
                 account,
                 stock_code,
                 xtconstant.STOCK_BUY,
@@ -286,7 +289,7 @@ class Trader:
             )
 
             order = {
-                "order_id": r,
+                "order_id": order_id,
                 "account_id": account.account_id,
                 "account_type": account.account_type,
                 "stock_code": stock_code,
@@ -296,13 +299,14 @@ class Trader:
                 "price": price,
                 "strategy_name": strategy_name,
             }
+            app_logger.info(f"trader::buy: order={order}")
 
             order = shared.patch_xtorder(order)
             return order
 
     @classmethod
     def get_instance(cls) -> "Trader":
-        if cls._instance != None:
+        if cls._instance is not None:
             return cls._instance
 
         with cls.lock:

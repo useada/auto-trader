@@ -360,6 +360,49 @@ class TemporaryOrder:
         self.order_time = datetime.datetime.now()
 
 
+class Bar:
+    def __init__(self, stock_code: str, period: str, bar_start: datetime.datetime, bar_end: datetime.datetime):
+        self.stock_code = stock_code
+        self.symbol = stock_code
+        self.instrument_id = stock_code
+        self.exchange = stock_code
+
+        self.period = period  # '1m', '5m', '15m'
+        self.bar_start = bar_start  # K线开始时间
+        self.bar_end = bar_end      # K线结束时间
+        self.open = 0
+        self.high = 0
+        self.low = 0
+        self.close = 0
+        self.volume = 0
+        self.amount = 0
+        self.tick_count = 0
+        self.is_complete = False
+
+    def update(self, quote: 'QuoteOnline'):
+        if self.tick_count == 0:
+            self.open = quote.price
+            self.high = quote.price
+            self.low = quote.price
+            self.close = quote.price
+            self.volume = quote.volume
+            self.amount = quote.amount
+        else:
+            self.high = max(self.high, quote.price)
+            self.low = min(self.low, quote.price)
+            self.close = quote.price
+            self.volume += quote.volume
+            self.amount += quote.amount
+
+        self.tick_count += 1
+
+    def __str__(self) -> str:
+        return f"{self.stock_code} {self.period} {self.bar_start}->{self.bar_end} O:{self.open} H:{self.high} L:{self.low} C:{self.close} V:{self.volume} A:{self.amount}"
+
+    def print(self):
+        print(f"[{self.period}] {self.stock_code} | {self.bar_start}->{self.bar_end} | 开:{self.open:.2f} 高:{self.high:.2f} 低:{self.low:.2f} 收:{self.close:.2f} | 成交量:{self.volume} 成交额:{self.amount:.2f}")
+
+
 class AccountAsset:
     def __init__(self) -> None:
         self.account_id = ""
