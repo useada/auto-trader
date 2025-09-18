@@ -84,3 +84,16 @@ def extract_exchange_id(instrument_id: str) -> ExchangeID:
         return ExchangeID(exchange_id)
     except ValueError:
         return None
+
+# 从instrument_id提取交易所ID
+def extract_xt_exchange_id(xt_instrument_id: str) -> str:
+    """从instrument_id中提取交易所ID"""
+    if not xt_instrument_id:
+        return ""
+
+    parts = xt_instrument_id.split('.')
+    if len(parts) != 2:
+        return ""
+
+    xt_exchange_id = parts[1]
+    return xt_exchange_id

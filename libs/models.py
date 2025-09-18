@@ -1,6 +1,7 @@
 """
 Created by 满仓干 on - 2025/03/10.
 """
+from libs.xt_adapter import ExchangeID
 
 """
 免责声明: 
@@ -12,6 +13,7 @@ import datetime
 import json
 from typing import Dict, Optional
 from terminaltables3 import AsciiTable
+from libs import xt_adapter
 
 
 class QuoteOnline:
@@ -361,11 +363,9 @@ class TemporaryOrder:
 
 
 class Bar:
-    def __init__(self, stock_code: str, period: str, bar_start: datetime.datetime, bar_end: datetime.datetime):
-        self.stock_code = stock_code
-        self.symbol = stock_code
-        self.instrument_id = stock_code
-        self.exchange = stock_code
+    def __init__(self, instrument_id: str, exchange_id: ExchangeID, period: str, bar_start: datetime.datetime, bar_end: datetime.datetime):
+        self.instrument_id = instrument_id
+        self.exchange = exchange_id
 
         self.period = period  # '1m', '5m', '15m'
         self.bar_start = bar_start  # K线开始时间
@@ -397,10 +397,10 @@ class Bar:
         self.tick_count += 1
 
     def __str__(self) -> str:
-        return f"{self.stock_code} {self.period} {self.bar_start}->{self.bar_end} O:{self.open} H:{self.high} L:{self.low} C:{self.close} V:{self.volume} A:{self.amount}"
+        return f"{self.instrument_id} {self.period} {self.bar_start}->{self.bar_end} O:{self.open} H:{self.high} L:{self.low} C:{self.close} V:{self.volume} A:{self.amount}"
 
     def print(self):
-        print(f"[{self.period}] {self.stock_code} | {self.bar_start}->{self.bar_end} | 开:{self.open:.2f} 高:{self.high:.2f} 低:{self.low:.2f} 收:{self.close:.2f} | 成交量:{self.volume} 成交额:{self.amount:.2f}")
+        print(f"[{self.period}] {self.instrument_id} | {self.bar_start}->{self.bar_end} | 开:{self.open:.2f} 高:{self.high:.2f} 低:{self.low:.2f} 收:{self.close:.2f} | 成交量:{self.volume} 成交额:{self.amount:.2f}")
 
 
 class AccountAsset:

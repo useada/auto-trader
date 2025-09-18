@@ -16,6 +16,7 @@ from libs.models import QuoteOnline, Bar
 import config as config
 from libs.context import Context
 # from libs.trader import Trader
+from libs import xt_adapter
 import strategy
 
 import libs.logger as logger
@@ -51,7 +52,7 @@ class Quote:
             bar_start = dt
             bar_end = dt
 
-        return (bar_start.strftime("%Y-%m-%d %H:%M:%S"), bar_end.strftime("%Y-%m-%d %H:%M:%S"))
+        return bar_start.strftime("%Y-%m-%d %H:%M:%S"), bar_end.strftime("%Y-%m-%d %H:%M:%S")
 
     def _update_bars(self, quote: QuoteOnline):
         if quote.stock_code not in self.bars:
@@ -60,8 +61,11 @@ class Quote:
         for interval in self.bar_intervals:
             bar_start, bar_end = self._get_bar_time_range(quote.datetime, interval)
 
+            instrument_id = xt_adapter.from_xt_instrument_id(quote.stock_code)
+            exchange_id = xt_adapter.extract_exchange_id(instrument_id)
+
             if interval not in self.bars[quote.stock_code]:
-                self.bars[quote.stock_code][interval] = Bar(quote.stock_code, interval, bar_start, bar_end)
+                self.bars[quote.stock_code][interval] = Bar(instrument_id, exchange_id, interval, bar_start, bar_end)
 
             current_bar = self.bars[quote.stock_code][interval]
 
@@ -71,7 +75,7 @@ class Quote:
                     current_bar.is_complete = True
                     current_bar.print()
 
-                current_bar = Bar(quote.stock_code, interval, bar_start, bar_end)
+                current_bar = Bar(instrument_id, exchange_id, interval, bar_start, bar_end)
                 self.bars[quote.stock_code][interval] = current_bar
 
             current_bar.update(quote)
@@ -103,10 +107,8 @@ class Quote:
 
     def on_data(self, datas):
         now = datetime.datetime.now().strftime("%H:%M:%S")
-        # 从09:31:00开始，是为了避免涨停开盘，然后快速下杀的情况
-        # 本来一字板就很难打到，这边就风控优先了
-        if now <= "09:31:00" or now >= "14:55:00":
-            app_logger.info(f"非交易时段, [09:31:00 ~ 14:55:00]")
+        if now <= "09:30:00" or now > "15:00:00":
+            app_logger.info(f"非交易时段, [09:30:00 ~ 15:00:00]")
             return
 
         # trader = Trader.get_instance()
