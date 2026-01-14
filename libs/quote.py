@@ -12,6 +12,7 @@ import datetime
 import threading
 from typing import Optional
 from xtquant import xtdata
+from libs.config_loader import get_config
 from libs.models import QuoteOnline
 import config as config
 from libs.context import Context
@@ -21,6 +22,7 @@ import strategy
 import libs.logger as logger
 
 app_logger = logger.get_app_logger()
+_config = get_config()
 
 
 class Quote:
@@ -33,10 +35,12 @@ class Quote:
 
     def on_data(self, datas):
         now = datetime.datetime.now().strftime("%H:%M:%S")
-        # 从09:31:00开始，是为了避免涨停开盘，然后快速下杀的情况
+        start_time = _config.trading_start_time
+        end_time = _config.trading_end_time
+        # 从start_time开始，是为了避免涨停开盘，然后快速下杀的情况
         # 本来一字板就很难打到，这边就风控优先了
-        if now <= "09:31:00" or now >= "14:55:00":
-            app_logger.info(f"非交易时段, [09:31:00 ~ 14:55:00]")
+        if now <= start_time or now >= end_time:
+            app_logger.info(f"非交易时段, [{start_time} ~ {end_time}]")
             return
 
         trader = Trader.get_instance()
@@ -50,11 +54,16 @@ class Quote:
             strategy.action(quote)
 
     def start(self):
-        stock_codes = self.context.get_candidate_stock_codes()
+        # 初始化策略模块，让各策略注册订阅代码
+        strategy.init()
+
+        # 获取所有策略注册的订阅代码
+        stock_codes = self.context.get_all_subscribe_codes()
         if len(stock_codes) > 0:
+            app_logger.info(f"订阅行情代码列表: {stock_codes}")
             xtdata.subscribe_whole_quote(stock_codes, callback=self.on_data)
         else:
-            app_logger.warning(f"未能在csv文件中找到候选标的")
+            app_logger.warning(f"未能找到需要订阅的标的")
 
     @classmethod
     def get_instance(cls) -> "Quote":

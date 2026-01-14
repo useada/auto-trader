@@ -300,6 +300,61 @@ class Trader:
             order = shared.patch_xtorder(order)
             return order
 
+    def sell(
+        self,
+        stock_code: str,
+        stock_volume,
+        price,
+        price_type: int = xtconstant.FIX_PRICE,
+        strategy_name: str = "",
+        order_remark: str = "",
+    ):
+        """
+        `卖出`: 系统生成的订单编号，成功委托后的订单编号为大于0的正整数，如果为-1表示委托失败
+
+        `stock_code`: 股票代码
+
+        `stock_volume`: 卖出股数 - 注意: 不是手数
+
+        `price`: 卖出价格
+
+        `price_type`: 价格类型， 5: 现价, 11: 限价
+
+        `strategy_name`: 策略名称
+
+        `order_remark`: 委托单备注
+        """
+        self._check_status()
+
+        with self.locker:
+            account: StockAccount = self.account  # type: ignore
+
+            r = self.xt_trader.order_stock(
+                account,
+                stock_code,
+                xtconstant.STOCK_SELL,
+                stock_volume,
+                price_type,
+                price,
+                strategy_name,
+                order_remark,
+            )
+
+            order = {
+                "order_id": r,
+                "account_id": account.account_id,
+                "account_type": account.account_type,
+                "stock_code": stock_code,
+                "order_type": xtconstant.STOCK_SELL,
+                "stock_volume": stock_volume,
+                "price_type": price_type,
+                "price": price,
+                "strategy_name": strategy_name,
+            }
+
+            order = shared.patch_xtorder(order)
+            return order
+
     @classmethod
     def get_instance(cls) -> "Trader":
         if cls._instance != None:

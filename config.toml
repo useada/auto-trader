@@ -1,0 +1,43 @@
+# Auto Trader 配置文件
+
+[qmt]
+# QMT安装路径
+path = "C:\\gj_trader\\userdata_mini"
+# 资金账号
+account_id = "XXXXXXXXXX"
+# 账户类型，固定为STOCK
+account_type = "STOCK"
+
+[strategy]
+# 启用的策略列表，可选: "board"(打板), "convertible_bond"(可转债)
+# 可以同时启用多个策略
+enabled = ["board", "convertible_bond"]
+
+[strategy.board]
+# 打板策略配置
+# 候选股票CSV文件路径
+csv_file = "stocks.csv"
+# 默认买入股数
+default_buy_size = 100
+# 5日涨幅限制(%)，超过此值不打板
+max_5day_rise = 20
+# 最小封单金额(元)
+min_seal_amount = 10000000
+
+[strategy.convertible_bond]
+# 可转债策略配置
+# 可转债配置CSV文件路径
+csv_file = "convertible_bonds.csv"
+# 默认买入金额(元)
+default_buy_amount = 10000
+# 最小买入张数
+min_buy_size = 10
+
+[trading]
+# 交易时间配置
+start_time = "09:31:00"
+end_time = "14:55:00"
+
+[logging]
+# 日志配置
+log_dir = "logs"

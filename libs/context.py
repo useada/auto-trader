@@ -9,12 +9,14 @@ Created by 满仓干 on - 2025/03/10.
 """
 
 import datetime
+import os
 import threading
-from typing import List, Optional
+from typing import Dict, List, Optional
 import pandas as pd
 from simple_chalk import chalk
 from terminaltables3 import AsciiTable
 
+from libs.config_loader import get_config
 from libs.models import Order, QuoteOnline, TemporaryOrder, Trade
 
 
@@ -23,11 +25,43 @@ class Context:
     lock = threading.Lock()
 
     def __init__(self):
-        self.candidate_stocks = pd.read_csv("stocks.csv")
+        self._config = get_config()
+
+        # 从配置文件读取CSV路径
+        board_csv = self._config.board_csv_file
+        if os.path.exists(board_csv):
+            self.candidate_stocks = pd.read_csv(board_csv)
+        else:
+            self.candidate_stocks = pd.DataFrame(columns=["证券代码"])
+
         self.orders: List[Order] = []
         self.trades: List[Trade] = []
         self.temp_buy_orders: List[TemporaryOrder] = []
+        self.temp_sell_orders: List[TemporaryOrder] = []
         self.quotes_onine = {}
+
+        # 策略订阅的代码（由各策略注册）
+        self._subscribe_codes: Dict[str, List[str]] = {}  # 策略名 -> 订阅代码列表
+
+        # 可转债相关数据结构
+        self.stock_to_bond_map: Dict[str, dict] = {}  # 正股代码 -> 可转债信息
+        self.bond_to_stock_map: Dict[str, str] = {}   # 可转债代码 -> 正股代码
+        self.bond_positions: Dict[str, dict] = {}     # 可转债持仓追踪
+        self._load_convertible_bonds()
+
+    def _load_convertible_bonds(self) -> None:
+        """加载可转债配置并构建映射关系"""
+        csv_path = self._config.convertible_bond_csv_file
+        if not os.path.exists(csv_path):
+            return
+
+        self.convertible_bonds = pd.read_csv(csv_path)
+        for _, row in self.convertible_bonds.iterrows():
+            stock_code = row["正股代码"]
+            bond_code = row["可转债代码"]
+            bond_info = row.to_dict()
+            self.stock_to_bond_map[stock_code] = bond_info
+            self.bond_to_stock_map[bond_code] = stock_code
 
     def get_candidate_stock_codes(self) -> List[str]:
         return self.candidate_stocks["证券代码"].to_list()
@@ -152,6 +186,83 @@ class Context:
         table = AsciiTable(table_data)
         table.title = "成交列表"
         print(table.table)
+
+    def register_subscribe_codes(self, strategy_name: str, codes: List[str]) -> None:
+        """
+        注册策略的订阅代码
+
+        Args:
+            strategy_name: 策略名称
+            codes: 需要订阅的代码列表
+        """
+        self._subscribe_codes[strategy_name] = codes
+
+    def get_all_subscribe_codes(self) -> List[str]:
+        """获取所有策略注册的订阅代码（去重）"""
+        codes = set()
+        for strategy_codes in self._subscribe_codes.values():
+            codes.update(strategy_codes)
+        return list(codes)
+
+    def get_bond_info_by_stock(self, stock_code: str) -> Optional[dict]:
+        """根据正股代码获取可转债信息"""
+        return self.stock_to_bond_map.get(stock_code)
+
+    def get_stock_code_by_bond(self, bond_code: str) -> Optional[str]:
+        """根据可转债代码获取正股代码"""
+        return self.bond_to_stock_map.get(bond_code)
+
+    def is_stock_code(self, code: str) -> bool:
+        """判断是否为正股代码（在可转债配置中）"""
+        return code in self.stock_to_bond_map
+
+    def is_bond_code(self, code: str) -> bool:
+        """判断是否为可转债代码"""
+        return code in self.bond_to_stock_map
+
+    def set_bond_position(self, bond_code: str, volume: int, price: float) -> None:
+        """记录可转债持仓"""
+        self.bond_positions[bond_code] = {
+            "bond_code": bond_code,
+            "volume": volume,
+            "price": price,
+            "buy_time": datetime.datetime.now()
+        }
+
+    def get_bond_position(self, bond_code: str) -> Optional[dict]:
+        """获取可转债持仓"""
+        return self.bond_positions.get(bond_code)
+
+    def clear_bond_position(self, bond_code: str) -> None:
+        """清除可转债持仓记录"""
+        if bond_code in self.bond_positions:
+            del self.bond_positions[bond_code]
+
+    def is_already_sell(self, stock_code: str) -> bool:
+        """判断是否已经下过卖单"""
+        # 检查委托列表
+        flag = len(list(filter(
+            lambda x: x.stock_code == stock_code and x.order_type_name == "股票卖出",
+            self.orders
+        ))) > 0
+
+        # 检查临时卖出订单
+        if not flag:
+            # 过滤超过1分钟的临时订单
+            self.temp_sell_orders = list(filter(
+                lambda x: (datetime.datetime.now() - x.order_time) < datetime.timedelta(minutes=1),
+                self.temp_sell_orders
+            ))
+            flag = len(list(filter(
+                lambda x: x.stock_code == stock_code,
+                self.temp_sell_orders
+            ))) > 0
+
+        return flag
+
+    def set_already_sell(self, stock_code: str) -> None:
+        """标记已下卖单"""
+        self.temp_sell_orders.append(TemporaryOrder(stock_code))
 
     def is_already_buy(self, stock_code: str) -> bool:
         """
